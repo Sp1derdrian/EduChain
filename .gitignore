@@ -1,0 +1,25 @@
+# Node / Backend
+**/node_modules/
+node_modules/
+**/.env
+.env
+backend/uploads/
+backend/data/translations-cache.json
+npm-debug.log*
+
+# Flutter / Dart
+**/.dart_tool/
+**/.flutter-plugins
+**/.flutter-plugins-dependencies
+**/.packages
+**/.pub-cache/
+**/.pub/
+**/build/
+coverage/
+
+# IDEs / Sistema
+*.iml
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
