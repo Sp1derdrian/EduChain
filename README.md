@@ -1,73 +1,145 @@
-# EduChain
+# Guía de inicialización de EduChain
 
-Monorepo de demostración con PostgreSQL, API REST en Express/Sequelize y app Flutter.
+Pasos para clonar el proyecto, iniciar PostgreSQL con Docker y ejecutar el backend y Flutter Web en Windows usando PowerShell.
 
-## Requisitos
+## 1. Requisitos
 
-- Docker Desktop con Docker Compose, Node.js 18 o posterior, Flutter 3.50 o posterior y Dart 3.14 o posterior.
-- Para Android, inicia un emulador Android antes de ejecutar `flutter run`.
+Instala y verifica que estén disponibles en tu equipo (puedes descargarlos desde sus sitios oficiales si aún no los tienes):
 
-## Arranque local con Docker
+- **Git:** [Descargar Git](https://git-scm.com/downloads)
+- **Docker Desktop** con Docker Compose v2 (ábrelo antes de continuar): [Descargar Docker Desktop](https://www.docker.com/products/docker-desktop/)
+- **Node.js 18 o posterior** y npm: [Descargar Node.js](https://nodejs.org/)
+- **Flutter 3.50 o posterior** (incluye Dart 3.14 o posterior): [Descargar Flutter SDK](https://docs.flutter.dev/get-started/install)
+- **Un navegador compatible**, como [Google Chrome](https://www.google.com/chrome/) o [Microsoft Edge](https://www.microsoft.com/edge).
 
-Desde la raíz del proyecto, inicia PostgreSQL. Compose importa automáticamente `database/init.sql` y espera a que el servicio esté listo:
+Puedes comprobar las herramientas desde PowerShell:
+
+```powershell
+git --version
+docker --version
+docker compose version
+node --version
+npm --version
+flutter --version
+```
+
+## 2. Clonar el repositorio
+
+Reemplaza la URL de ejemplo por la URL real del repositorio:
+
+```powershell
+git clone https://github.com/ORGANIZACION/REPOSITORIO.git EduChain
+Set-Location .\EduChain
+```
+
+En adelante, los comandos de Docker se ejecutan desde la raíz de `EduChain`.
+
+## 3. Configuración local
+
+El proyecto incluye valores de desarrollo en `.env.example`. El backend los carga como configuración de respaldo y Docker Compose los usa para PostgreSQL. Para arrancar con los valores predeterminados no es necesario crear `.env`.
+
+Si necesitas personalizar la configuración, crea `.env` solo si aún no existe y modifica sus valores:
+
+```powershell
+if (-not (Test-Path .env)) {
+    Copy-Item .env.example .env
+}
+```
+
+No sobrescribas un `.env` existente ni compartas sus secretos. Para esta configuración local, `DB_HOST` debe ser `localhost` y `DB_PORT` normalmente `5432`, porque la API se ejecuta fuera de Docker.
+
+## 4. Iniciar PostgreSQL con Docker
+
+Desde la raíz del proyecto:
 
 ```powershell
 docker compose up -d --wait postgres
 ```
 
-Inicia la API desde otra terminal:
+Este Compose levanta **solo PostgreSQL** dentro del contenedor `educhain-postgres`. Al crear el volumen por primera vez, PostgreSQL ejecuta `database/init.sql` automáticamente. Los datos se conservan en el volumen `educhain_postgres_data`.
+
+Comprueba que el contenedor esté listo:
 
 ```powershell
-Set-Location backend
-npm install
-npm run setup
-npm start
+docker compose ps
 ```
 
-`npm run setup` comprueba la conexión y carga los datos de demostración. Si la base de datos está vacía, aplica el esquema directamente desde `database/init.sql`; no genera un esquema alternativo con Sequelize. También migra el sello de tiempo de certificados existente a una columna con zona horaria, conservando el UTC usado por los certificados emitidos. El servidor vuelve a ejecutar el seeder al arrancar porque `AUTO_SEED_ON_STARTUP=true` en `.env.example`; la operación es idempotente.
+Debe aparecer el servicio `postgres` como activo. Para ver su registro:
 
-La API queda disponible en `http://localhost:3000`. Cuentas de evaluación:
+```powershell
+docker compose logs -f postgres
+```
+
+Pulsa `Ctrl+C` para dejar de seguir los logs; esto no detiene el contenedor.
+
+## 5. Instalar dependencias y arrancar el backend
+
+Abre una **segunda terminal de PowerShell** en la raíz del proyecto y ejecuta:
+
+```powershell
+Set-Location .\backend
+npm install
+npm run setup
+npm run dev
+```
+
+`npm run setup` prepara los datos de demostración y es idempotente. El backend también ejecuta el seeder al iniciar en configuración de desarrollo, por lo que `npm run setup` puede omitirse después de la primera inicialización. `npm run dev` inicia la API con recarga durante el desarrollo.
+
+La API debe quedar disponible en `http://localhost:3000`. Verifica que responde abriendo:
+
+```text
+http://localhost:3000/health
+```
+
+La respuesta correcta incluye `"status":"ok"`.
+
+## 6. Instalar dependencias y arrancar Flutter Web
+
+Abre una **tercera terminal de PowerShell** en la raíz del proyecto:
+
+```powershell
+Set-Location .\mobile
+flutter pub get
+flutter run -d web-server --web-port 8080
+```
+
+Cuando Flutter muestre la dirección del servidor, abre `http://localhost:8080` en Edge o Chrome. La configuración de la app detecta Flutter Web y usa por defecto la API en `http://localhost:3000/api`.
+
+Deja abiertas las terminales del backend y Flutter mientras usas la aplicación.
+
+## 7. Cuentas de demostración
+
+Después de cargar los datos de demostración, puedes iniciar sesión con:
 
 - Estudiante: `estudiante@educhain.test` / `Estudiante123!`
 - Instructor: `instructor@educhain.test` / `Instructor123!`
 
-## Arranque de Flutter
+Son credenciales de evaluación local; no deben utilizarse en producción.
 
-Si `mobile` todavía no tiene directorios de plataforma, genéralos una vez:
+## 8. Detener los servicios
 
-```powershell
-Set-Location mobile
-flutter create --platforms=android,ios,web,windows .
-flutter pub get
-flutter run
-```
-
-`API_BASE_URL` se detecta automáticamente: Android Emulator usa `http://10.0.2.2:3000/api`; Web, Windows e iOS usan `http://localhost:3000/api`. Para un dispositivo físico, configura una URL accesible desde ese dispositivo:
+En las terminales de Flutter y backend, pulsa `Ctrl+C`. Después, desde la raíz del proyecto, puedes detener y retirar el contenedor:
 
 ```powershell
-flutter run --dart-define=API_BASE_URL=http://<IP-DE-TU-COMPUTADORA>:3000/api
+docker compose down
 ```
 
-Para desarrollo Android con HTTP local, agrega `android:usesCleartextTraffic="true"` al elemento `<application>` de `android/app/src/main/AndroidManifest.xml`. En despliegues reales, usa HTTPS y secretos propios.
+El volumen de PostgreSQL se conserva. **No uses `docker compose down -v` salvo que quieras borrar también los datos de la base de datos.**
 
-## Ejecución con PostgreSQL local
+Para volver a iniciar PostgreSQL más adelante:
 
-Si ya tienes PostgreSQL 16, crea la base `educhain_db`, ejecuta `database/init.sql` y configura `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER` y `DB_PASSWORD` en un `.env` en la raíz. Después ejecuta los pasos de instalación y arranque del backend anteriores.
+```powershell
+docker compose up -d --wait postgres
+```
 
-## Notas
+Luego inicia nuevamente el backend y Flutter siguiendo los pasos 5 y 6.
 
-- `mobile/lib/core/api_config.dart` permite sobreescribir la URL con `--dart-define=API_BASE_URL=...`.
-- Las pasarelas de pago y la blockchain son simulaciones locales para evaluación.
+## Solución de problemas
 
-## Cursos, entregas y certificados
+- **Docker no inicia o PostgreSQL no aparece listo:** confirma que Docker Desktop está ejecutándose y revisa `docker compose logs postgres`.
+- **Error de conexión en el backend:** espera a que `docker compose ps` muestre PostgreSQL activo y confirma `DB_HOST=localhost` y `DB_PORT=5432` en la configuración local.
+- **El puerto 5432 ya está ocupado:** configura otro `DB_PORT` en `.env` y vuelve a iniciar el contenedor y el backend usando ese mismo puerto.
+- **No aparecen cursos o cuentas de prueba:** desde `backend`, ejecuta `npm run setup` y revisa el resultado antes de reiniciar `npm run dev`.
+- **El puerto 8080 está ocupado:** detén el proceso que lo usa o cambia `--web-port 8080` por otro puerto disponible y abre esa dirección en el navegador.
+- **Cambiaste el puerto o la dirección de la API:** inicia Flutter con `--dart-define=API_BASE_URL=http://localhost:3000/api`, sustituyendo host y puerto si corresponde.
 
-- `GET /api/cursos`, `GET /api/ofertas` y sus detalles aceptan `?lang=es|en|fr|pt`; también respetan `Accept-Language`. Los cursos de demostración se traducen con un diccionario local. El contenido nuevo usa MyMemory sin API key, con caché en memoria y fallback al texto original si la traducción no está disponible; ese contenido se envía al servicio externo para traducirlo.
-- Las entregas aceptan JSON con texto o `multipart/form-data` con un archivo en `file` o `archivo`. Se permiten archivos técnicos de hasta 10 MB; se sirven desde `/uploads` como descargas y no requieren cambios en `database/init.sql`.
-- La pantalla del certificado ofrece enlaces para compartir, copia de su URL de verificación y guarda una imagen PNG para Instagram.
-- Las credenciales demo solo se muestran en el log de desarrollo; no uses las claves de ejemplo en producción.
-
-## Herramientas de instructor
-
-- `GET /api/instructor/entregas` lista las entregas pendientes primero; `PATCH /api/instructor/entregas/:id/calificar` recibe `puntaje_obtenido` y `retroalimentacion`, y actualiza la calificación final de la inscripción. Ambas rutas requieren autenticación y perfil de instructor.
-- `POST /api/cursos/completo` crea en una transacción el curso, su oferta activa, módulos, actividades, recursos YouTube opcionales y evaluación final. El cuerpo contiene `curso`, `oferta` y `modulos`; los catálogos de país, idioma e institución se consultan en `/api/catalogos/paises`, `/api/catalogos/idiomas` y `/api/catalogos/instituciones`.
-- Ninguna de estas funciones modifica las 23 tablas de `database/init.sql`.
