@@ -9,12 +9,14 @@ class CourseOfferCard extends StatelessWidget {
     required this.offer,
     required this.onTap,
     this.onEdit,
+    this.recommended = false,
     super.key,
   });
 
   final CourseOffer offer;
   final VoidCallback onTap;
   final VoidCallback? onEdit;
+  final bool recommended;
 
   @override
   Widget build(BuildContext context) {
@@ -49,6 +51,16 @@ class CourseOfferCard extends StatelessWidget {
                   ),
                 ],
               ),
+              if (recommended) ...[
+                const SizedBox(height: 8),
+                Chip(
+                  avatar: const Icon(Icons.auto_awesome, size: 17),
+                  label: Text(strings.text('recommendedForYou')),
+                  visualDensity: VisualDensity.compact,
+                  backgroundColor: Theme.of(context).colorScheme.tertiaryContainer,
+                  side: BorderSide.none,
+                ),
+              ],
               const SizedBox(height: 12),
               Text(offer.title, style: Theme.of(context).textTheme.titleLarge),
               const SizedBox(height: 6),

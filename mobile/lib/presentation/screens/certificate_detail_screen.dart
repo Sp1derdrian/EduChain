@@ -5,10 +5,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:screenshot/screenshot.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:provider/provider.dart';
 
 import '../../core/localization/app_localizations.dart';
 import '../../core/platform/share_certificate_image.dart';
 import '../../domain/models/api_models.dart';
+import '../../domain/repositories/education_repository.dart';
+import '../widgets/async_state.dart';
+import '../widgets/blockchain_audit_card.dart';
 import '../widgets/certificate_diploma_card.dart';
 
 class CertificateDetailScreen extends StatefulWidget {
@@ -24,6 +28,31 @@ class CertificateDetailScreen extends StatefulWidget {
 class _CertificateDetailScreenState extends State<CertificateDetailScreen> {
   final _screenshotController = ScreenshotController();
   bool _sharing = false;
+  bool _auditLoading = false;
+  JsonMap? _auditResult;
+  String? _auditError;
+  String? _lastVerifiedAt;
+
+  Future<void> _verifyIntegrity(CertificateRecord certificate) async {
+    final repository = context.read<EducationRepository>();
+    setState(() {
+      _auditLoading = true;
+      _auditError = null;
+    });
+    try {
+      final result = await repository.verifyCertificate(certificate.number);
+      if (!mounted) return;
+      setState(() {
+        _auditResult = result;
+        _lastVerifiedAt = DateTime.now().toLocal().toString();
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _auditError = readableError(error));
+    } finally {
+      if (mounted) setState(() => _auditLoading = false);
+    }
+  }
 
   String _courseTitle(CertificateRecord certificate) =>
       certificate.course['titulo'] as String? ??
@@ -132,7 +161,9 @@ class _CertificateDetailScreenState extends State<CertificateDetailScreen> {
                   _ShareAction(
                     label: strings.text('shareX'),
                     icon: Icons.alternate_email,
-                    color: Colors.black,
+                    color: Theme.of(context).brightness == Brightness.dark
+                        ? Colors.white
+                        : Colors.black,
                     onPressed: () => _closeAndRun(
                       sheetContext,
                       () => _openExternal(_xShareUrl(certificate)),
@@ -293,6 +324,10 @@ class _CertificateDetailScreenState extends State<CertificateDetailScreen> {
   Widget build(BuildContext context) {
     final certificate = CertificateRecord(raw: widget.certificate);
     final strings = AppLocalizations.of(context);
+    final auditCertificate = asJsonMap(_auditResult?['certificado']);
+    final auditValid = _auditResult == null
+        ? null
+        : _auditResult!['valido'] == true;
     return Scaffold(
       appBar: AppBar(title: Text(strings.text('certificates'))),
       body: ListView(
@@ -302,6 +337,33 @@ class _CertificateDetailScreenState extends State<CertificateDetailScreen> {
             controller: _screenshotController,
             child: CertificateDiplomaCard(certificate: certificate),
           ),
+          const SizedBox(height: 16),
+          BlockchainAuditCard(
+            certificateNumber:
+                auditCertificate['numero_certificado'] as String? ??
+                certificate.number,
+            hash:
+                auditCertificate['hash_sha256'] as String? ?? certificate.hash,
+            transactionId:
+                auditCertificate['blockchain_tx_id'] as String? ??
+                certificate.transactionId,
+            network:
+                auditCertificate['blockchain_red'] as String? ??
+                certificate.network,
+            timestamp:
+                '${auditCertificate['timestamp_blockchain'] ?? certificate.raw['timestamp_blockchain'] ?? ''}',
+            isValid: auditValid,
+            isLoading: _auditLoading,
+            lastCheckedAt: _lastVerifiedAt,
+            onVerify: () => _verifyIntegrity(certificate),
+          ),
+          if (_auditError != null) ...[
+            const SizedBox(height: 8),
+            Text(
+              _auditError!,
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            ),
+          ],
           const SizedBox(height: 16),
           FilledButton.icon(
             onPressed: _sharing ? null : () => _showShareOptions(certificate),

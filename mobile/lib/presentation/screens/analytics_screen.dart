@@ -7,6 +7,7 @@ import '../../domain/models/api_models.dart';
 import '../providers/analytics_provider.dart';
 import '../providers/auth_provider.dart';
 import '../widgets/async_state.dart';
+import '../widgets/edu_coach_panel.dart';
 
 class AnalyticsScreen extends StatefulWidget {
   const AnalyticsScreen({super.key});
@@ -68,6 +69,15 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
     final hours = (data['horas_completadas'] as num?)?.toDouble() ?? 0;
     final grade = (data['calificacion_promedio'] as num?)?.toDouble();
     final pending = (data['actividades_pendientes'] as num?)?.toInt() ?? 0;
+    final coachSuggestions = <String>[
+      if (pending > 0)
+        strings.text('coachDashboardPending').replaceAll('{count}', '$pending'),
+      if (grade != null)
+        strings
+            .text('coachDashboardGrade')
+            .replaceAll('{grade}', grade.toStringAsFixed(1)),
+      if (pending == 0 && grade == null) strings.text('coachDashboardStart'),
+    ];
     return [
       Row(
         children: [
@@ -97,6 +107,8 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
         '$pending',
         Icons.pending_actions,
       ),
+      const SizedBox(height: 12),
+      EduCoachPanel(suggestions: coachSuggestions),
       const SizedBox(height: 16),
       _chartCard(
         context,
@@ -181,6 +193,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
     final countries = asJsonList(data['inscripciones_por_pais']);
     final languages = asJsonList(data['inscripciones_por_idioma']);
     final completion = (data['tasa_finalizacion'] as num?)?.toDouble() ?? 0;
+    final colorScheme = Theme.of(context).colorScheme;
     final highestRevenue = income.fold<double>(1, (highest, row) {
       final amount = double.tryParse('${row['ingresos']}') ?? 0;
       return amount > highest ? amount : highest;
@@ -216,7 +229,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                                   0,
                               width: 20,
                               borderRadius: BorderRadius.circular(5),
-                              color: Colors.teal,
+                              color: colorScheme.secondary,
                             ),
                           ],
                         ),
@@ -271,12 +284,12 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
               sections: [
                 PieChartSectionData(
                   value: completion.clamp(0, 100).toDouble(),
-                  color: Colors.teal,
+                  color: colorScheme.secondary,
                   title: '${completion.toStringAsFixed(0)}%',
                 ),
                 PieChartSectionData(
                   value: (100 - completion).clamp(0, 100).toDouble(),
-                  color: Colors.blueGrey.shade100,
+                  color: colorScheme.surfaceContainerHighest,
                   title: '',
                 ),
               ],

@@ -14,6 +14,8 @@ import '../../domain/repositories/education_repository.dart';
 import '../providers/auth_provider.dart';
 import '../providers/courses_provider.dart';
 import '../widgets/async_state.dart';
+import '../widgets/celebration_dialog.dart';
+import '../widgets/edu_coach_panel.dart';
 import 'certificate_detail_screen.dart';
 
 class CourseProgressScreen extends StatefulWidget {
@@ -103,6 +105,7 @@ class _CourseProgressScreenState extends State<CourseProgressScreen> {
     Uint8List? fileBytes,
     String? fileName,
   ) async {
+    final wasEligible = _isCertificateEligible();
     final courses = context.read<CoursesProvider>();
     try {
       final result = await courses.submitActivity(
@@ -132,6 +135,17 @@ class _CourseProgressScreenState extends State<CourseProgressScreen> {
         }
       });
       final strings = AppLocalizations.of(context);
+      if (!wasEligible && _isCertificateEligible()) {
+        await showCelebrationDialog(
+          context,
+          title: strings.text('courseCompletedTitle'),
+          message: strings.text('courseCompletionMessage').replaceAll(
+            '{course}',
+            _enrollment.title,
+          ),
+        );
+        if (!mounted) return;
+      }
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
@@ -183,6 +197,17 @@ class _CourseProgressScreenState extends State<CourseProgressScreen> {
               'oferta': {...enrollment.offer, 'curso': offer.course},
             },
           };
+      final strings = AppLocalizations.of(context);
+      await showCelebrationDialog(
+        context,
+        title: strings.text('certificateIssuedCelebration'),
+        message: strings.text('certificateIssuedMessage').replaceAll(
+          '{course}',
+          enrollment.title,
+        ),
+        detail: number,
+      );
+      if (!mounted) return;
       await Navigator.of(context).push(
         MaterialPageRoute<void>(
           builder: (_) => CertificateDetailScreen(certificate: certificate),
@@ -238,6 +263,22 @@ class _CourseProgressScreenState extends State<CourseProgressScreen> {
     return result;
   }
 
+  bool _isCertificateEligible() {
+    if (_offer == null) return false;
+    final deliveries = _deliveriesByActivity();
+    final activities = [
+      for (final module in _offer!.modules)
+        ...asJsonList(module['actividades']),
+    ];
+    return activities.isNotEmpty &&
+        activities.every(
+          (activity) => _isComplete(
+            deliveries[(activity['id'] as num?)?.toInt()],
+            activity['puntaje_maximo'] as num?,
+          ),
+        );
+  }
+
   @override
   Widget build(BuildContext context) {
     final strings = AppLocalizations.of(context);
@@ -285,11 +326,36 @@ class _CourseProgressScreenState extends State<CourseProgressScreen> {
         .length;
     final certificateEligible =
         activities.isNotEmpty && completedCount == activities.length;
+    ActivityRecord? nextActivity;
+    for (final activity in activities) {
+      if (!_isComplete(
+        deliveries[activity.id],
+        activity.raw['puntaje_maximo'] as num?,
+      )) {
+        nextActivity = activity;
+        break;
+      }
+    }
+    final coachSuggestions = <String>[
+      if (certificateEligible) strings.text('coachAllDone'),
+      if (!certificateEligible && nextActivity != null)
+        strings.text('coachNextActivity').replaceAll(
+          '{activity}',
+          nextActivity.title,
+        ),
+      if (!certificateEligible)
+        strings.text('coachProgress').replaceAll(
+          '{progress}',
+          '${_enrollment.progress}',
+        ),
+    ];
 
     return ListView(
       padding: const EdgeInsets.all(20),
       children: [
         _buildHero(context, strings, completedCount, activities.length),
+        const SizedBox(height: 12),
+        EduCoachPanel(suggestions: coachSuggestions),
         if (certificateEligible) ...[
           const SizedBox(height: 16),
           _buildCertificateBanner(context, strings),
@@ -447,46 +513,62 @@ class _CourseProgressScreenState extends State<CourseProgressScreen> {
     AppLocalizations strings,
   ) {
     final colors = Theme.of(context).colorScheme;
-    return Card(
-      elevation: 1,
-      color: colors.tertiaryContainer,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      child: Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Icon(
-                  Icons.verified_outlined,
-                  color: colors.onTertiaryContainer,
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    strings.text('courseCompletedTitle'),
-                    style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                      color: colors.onTertiaryContainer,
-                      fontWeight: FontWeight.bold,
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0.94, end: 1),
+      duration: const Duration(milliseconds: 650),
+      curve: Curves.easeOutBack,
+      builder: (context, scale, child) =>
+          Transform.scale(scale: scale, child: child),
+      child: Card(
+        elevation: 4,
+        shadowColor: colors.tertiary.withValues(alpha: 0.45),
+        color: colors.tertiaryContainer,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        child: Padding(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Icon(
+                    Icons.verified_outlined,
+                    color: colors.onTertiaryContainer,
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      strings.text('courseCompletedTitle'),
+                      style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                        color: colors.onTertiaryContainer,
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
                   ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Text(
+                strings.text('courseCompletionMessage').replaceAll(
+                  '{course}',
+                  _enrollment.title,
                 ),
-              ],
-            ),
-            const SizedBox(height: 14),
-            FilledButton.icon(
-              onPressed: _issuing ? null : _issueCertificate,
-              icon: _issuing
-                  ? const SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Icon(Icons.workspace_premium_outlined),
-              label: Text(strings.text('certificateAction')),
-            ),
-          ],
+                style: TextStyle(color: colors.onTertiaryContainer),
+              ),
+              const SizedBox(height: 14),
+              FilledButton.icon(
+                onPressed: _issuing ? null : _issueCertificate,
+                icon: _issuing
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.workspace_premium_outlined),
+                label: Text(strings.text('certificateAction')),
+              ),
+            ],
+          ),
         ),
       ),
     );

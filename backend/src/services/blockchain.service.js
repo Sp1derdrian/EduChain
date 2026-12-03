@@ -201,6 +201,7 @@ async function verificarCertificado(numeroCertificado, ip, userAgent) {
       hash_sha256: certificate.hash_sha256,
       blockchain_tx_id: certificate.blockchain_tx_id,
       blockchain_red: certificate.blockchain_red,
+      timestamp_blockchain: certificate.timestamp_blockchain,
       fecha_emision: certificate.fecha_emision,
       estado: certificate.estado
     }

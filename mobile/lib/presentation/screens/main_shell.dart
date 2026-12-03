@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/localization/app_localizations.dart';
+import '../../core/theme/theme_provider.dart';
 import '../providers/auth_provider.dart';
 import '../widgets/language_selector.dart';
 import 'analytics_screen.dart';
@@ -35,6 +36,7 @@ class _MainShellState extends State<MainShell> {
   Widget build(BuildContext context) {
     final strings = AppLocalizations.of(context);
     final profile = context.watch<AuthProvider>().profile;
+    final themeProvider = context.watch<ThemeProvider>();
     final isStudent = profile?.isStudent ?? true;
     final isInstructor = profile?.isInstructor ?? false;
     final pages = isStudent
@@ -107,24 +109,81 @@ class _MainShellState extends State<MainShell> {
       );
     }
     final selectedIndex = _index.clamp(0, pages.length - 1).toInt();
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(strings.text('appTitle')),
-        actions: [
-          const LanguageSelector(),
-          IconButton(
-            tooltip: strings.text('logout'),
-            onPressed: _logout,
-            icon: const Icon(Icons.logout),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final useRail = constraints.maxWidth >= 840;
+        final extendedRail = constraints.maxWidth >= 1200;
+        return Scaffold(
+          appBar: AppBar(
+            title: Text(strings.text('appTitle')),
+            actions: [
+              IconButton(
+                tooltip: strings.text(
+                  themeProvider.isDark
+                      ? 'switchToLightTheme'
+                      : 'switchToDarkTheme',
+                ),
+                onPressed: themeProvider.toggle,
+                icon: AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 320),
+                  transitionBuilder: (child, animation) => RotationTransition(
+                    turns: Tween<double>(
+                      begin: 0.75,
+                      end: 1,
+                    ).animate(animation),
+                    child: ScaleTransition(scale: animation, child: child),
+                  ),
+                  child: Icon(
+                    themeProvider.isDark
+                        ? Icons.light_mode_outlined
+                        : Icons.dark_mode_outlined,
+                    key: ValueKey(themeProvider.isDark),
+                  ),
+                ),
+              ),
+              const LanguageSelector(),
+              IconButton(
+                tooltip: strings.text('logout'),
+                onPressed: _logout,
+                icon: const Icon(Icons.logout),
+              ),
+            ],
           ),
-        ],
-      ),
-      body: IndexedStack(index: selectedIndex, children: pages),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: selectedIndex,
-        onDestinationSelected: (index) => setState(() => _index = index),
-        destinations: destinations,
-      ),
+          body: Row(
+            children: [
+              if (useRail)
+                NavigationRail(
+                  extended: extendedRail,
+                  labelType: extendedRail
+                      ? NavigationRailLabelType.none
+                      : NavigationRailLabelType.selected,
+                  selectedIndex: selectedIndex,
+                  onDestinationSelected: (index) =>
+                      setState(() => _index = index),
+                  destinations: [
+                    for (final destination in destinations)
+                      NavigationRailDestination(
+                        icon: destination.icon,
+                        selectedIcon: destination.selectedIcon,
+                        label: Text(destination.label),
+                      ),
+                  ],
+                ),
+              Expanded(
+                child: IndexedStack(index: selectedIndex, children: pages),
+              ),
+            ],
+          ),
+          bottomNavigationBar: useRail
+              ? null
+              : NavigationBar(
+                  selectedIndex: selectedIndex,
+                  onDestinationSelected: (index) =>
+                      setState(() => _index = index),
+                  destinations: destinations,
+                ),
+        );
+      },
     );
   }
 

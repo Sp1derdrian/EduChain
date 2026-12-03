@@ -5,6 +5,7 @@ import '../../core/localization/app_localizations.dart';
 import '../../domain/models/api_models.dart';
 import '../../domain/repositories/education_repository.dart';
 import '../widgets/async_state.dart';
+import '../widgets/blockchain_audit_card.dart';
 
 class VerifyCertificateScreen extends StatefulWidget {
   const VerifyCertificateScreen({super.key});
@@ -19,6 +20,7 @@ class _VerifyCertificateScreenState extends State<VerifyCertificateScreen> {
   JsonMap? _result;
   bool _loading = false;
   String? _error;
+  String? _lastVerifiedAt;
 
   @override
   void dispose() {
@@ -28,8 +30,9 @@ class _VerifyCertificateScreenState extends State<VerifyCertificateScreen> {
 
   Future<void> _verify() async {
     final number = _number.text.trim();
+    final strings = AppLocalizations.of(context);
     if (number.isEmpty) {
-      setState(() => _error = 'Ingresa el número del certificado.');
+      setState(() => _error = strings.text('enterCertificateNumber'));
       return;
     }
     setState(() {
@@ -38,11 +41,16 @@ class _VerifyCertificateScreenState extends State<VerifyCertificateScreen> {
       _result = null;
     });
     try {
-      _result = await context.read<EducationRepository>().verifyCertificate(
-        number,
-      );
+      final repository = context.read<EducationRepository>();
+      final result = await repository.verifyCertificate(number);
+      if (!mounted) return;
+      setState(() {
+        _result = result;
+        _lastVerifiedAt = DateTime.now().toLocal().toString();
+      });
     } catch (error) {
-      _error = readableError(error);
+      if (!mounted) return;
+      setState(() => _error = readableError(error));
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -55,6 +63,7 @@ class _VerifyCertificateScreenState extends State<VerifyCertificateScreen> {
     final found = result?['encontrado'] == true;
     final valid = result?['valido'] == true;
     final certificate = asJsonMap(result?['certificado']);
+    final colors = Theme.of(context).colorScheme;
     return ListView(
       padding: const EdgeInsets.all(20),
       children: [
@@ -64,11 +73,7 @@ class _VerifyCertificateScreenState extends State<VerifyCertificateScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const Icon(
-                  Icons.verified_user_outlined,
-                  size: 46,
-                  color: Color(0xFF047857),
-                ),
+                const Icon(Icons.verified_user_outlined, size: 46),
                 const SizedBox(height: 10),
                 Text(
                   strings.text('verifyCertificate'),
@@ -113,8 +118,8 @@ class _VerifyCertificateScreenState extends State<VerifyCertificateScreen> {
           const SizedBox(height: 16),
           Card(
             color: found && valid
-                ? const Color(0xFFECFDF5)
-                : const Color(0xFFFEF2F2),
+                ? colors.tertiaryContainer
+                : colors.errorContainer,
             child: Padding(
               padding: const EdgeInsets.all(20),
               child: Column(
@@ -125,8 +130,8 @@ class _VerifyCertificateScreenState extends State<VerifyCertificateScreen> {
                       Icon(
                         found && valid ? Icons.verified : Icons.gpp_bad,
                         color: found && valid
-                            ? const Color(0xFF047857)
-                            : Colors.red.shade700,
+                            ? colors.onTertiaryContainer
+                            : colors.onErrorContainer,
                       ),
                       const SizedBox(width: 10),
                       Expanded(
@@ -139,26 +144,22 @@ class _VerifyCertificateScreenState extends State<VerifyCertificateScreen> {
                       ),
                     ],
                   ),
-                  if (found) ...[
-                    const Divider(height: 24),
-                    Text(
-                      '${strings.text('certificateNumber')}: '
-                      '${certificate['numero_certificado'] ?? _number.text}',
-                    ),
-                    const SizedBox(height: 6),
-                    Text('Blockchain: ${certificate['blockchain_red'] ?? ''}'),
-                    const SizedBox(height: 6),
-                    SelectableText(
-                      'TX ID: ${certificate['blockchain_tx_id'] ?? ''}',
-                    ),
-                    const SizedBox(height: 6),
-                    SelectableText(
-                      'SHA-256: ${certificate['hash_sha256'] ?? ''}',
-                    ),
-                  ],
                 ],
               ),
             ),
+          ),
+          const SizedBox(height: 12),
+          BlockchainAuditCard(
+            certificateNumber:
+                certificate['numero_certificado'] as String? ?? _number.text,
+            hash: certificate['hash_sha256'] as String? ?? '',
+            transactionId: certificate['blockchain_tx_id'] as String? ?? '',
+            network: certificate['blockchain_red'] as String? ?? '',
+            timestamp: '${certificate['timestamp_blockchain'] ?? ''}',
+            isValid: found && valid,
+            isLoading: _loading,
+            lastCheckedAt: _lastVerifiedAt,
+            onVerify: _verify,
           ),
         ],
       ],

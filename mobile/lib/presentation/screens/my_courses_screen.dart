@@ -5,6 +5,7 @@ import '../../core/localization/app_localizations.dart';
 import '../../core/localization/locale_provider.dart';
 import '../providers/courses_provider.dart';
 import '../widgets/async_state.dart';
+import '../widgets/skeleton_card.dart';
 import 'course_progress_screen.dart';
 
 class MyCoursesScreen extends StatefulWidget {
@@ -53,7 +54,14 @@ class _MyCoursesScreenState extends State<MyCoursesScreen> {
       return ErrorView(message: _error!, onRetry: _load);
     }
     if (provider.loading && provider.enrollments.isEmpty) {
-      return const LoadingView();
+      return ListView(
+        padding: const EdgeInsets.all(16),
+        children: const [
+          SkeletonCard(showProgress: true),
+          SkeletonCard(showProgress: true),
+          SkeletonCard(showProgress: true),
+        ],
+      );
     }
     if (provider.enrollments.isEmpty) {
       return Center(child: Text(strings.text('noData')));
