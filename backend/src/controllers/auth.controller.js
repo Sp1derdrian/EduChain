@@ -21,6 +21,11 @@ function me(req, res) {
   res.json({ success: true, data: { usuario: authService.safeUser(req.user) } });
 }
 
+async function updateProfile(req, res) {
+  const usuario = await authService.updateProfile(req.user, req.body);
+  res.json({ success: true, data: { usuario } });
+}
+
 async function updateLanguage(req, res) {
   const languageId = Number(req.body.idioma_preferido_id);
   if (!Number.isInteger(languageId) || languageId < 1) {
@@ -32,4 +37,4 @@ async function updateLanguage(req, res) {
   res.json({ success: true, data: { idioma_preferido_id: language.id } });
 }
 
-module.exports = { register, login, logout, me, updateLanguage };
+module.exports = { register, login, logout, me, updateProfile, updateLanguage };

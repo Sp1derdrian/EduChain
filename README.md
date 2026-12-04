@@ -134,6 +134,11 @@ docker compose up -d --wait postgres
 
 Luego inicia nuevamente el backend y Flutter siguiendo los pasos 5 y 6.
 
+## Perfil de usuario
+
+- El registro y la pantalla de perfil permiten guardar datos personales opcionales y datos académicos según el tipo de perfil. Se almacenan en las columnas existentes de `USUARIO`, `ESTUDIANTE` e `INSTRUCTOR`; no requieren cambios en `database/init.sql`.
+- `PATCH /api/auth/me` actualiza el perfil autenticado, incluido el país y el idioma preferido. El correo electrónico no se puede cambiar desde esta pantalla.
+
 ## Solución de problemas
 
 - **Docker no inicia o PostgreSQL no aparece listo:** confirma que Docker Desktop está ejecutándose y revisa `docker compose logs postgres`.

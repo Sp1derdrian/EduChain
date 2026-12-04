@@ -41,6 +41,9 @@ class ApiDataSource {
 
   Future<JsonMap> currentUser() async => _map(_dio.get('/auth/me'));
 
+  Future<JsonMap> updateProfile(JsonMap values) async =>
+      _map(_dio.patch('/auth/me', data: values));
+
   Future<List<JsonMap>> getLanguages() async =>
       _list(_dio.get('/catalogos/idiomas'));
 

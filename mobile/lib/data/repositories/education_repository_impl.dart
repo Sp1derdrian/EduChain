@@ -24,6 +24,10 @@ class EducationRepositoryImpl implements EducationRepository {
   Future<JsonMap> currentUser() => _dataSource.currentUser();
 
   @override
+  Future<JsonMap> updateProfile(JsonMap values) =>
+      _dataSource.updateProfile(values);
+
+  @override
   Future<List<JsonMap>> getLanguages() => _dataSource.getLanguages();
 
   @override

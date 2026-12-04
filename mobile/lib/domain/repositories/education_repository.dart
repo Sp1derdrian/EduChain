@@ -7,6 +7,7 @@ abstract class EducationRepository {
   Future<JsonMap> register(JsonMap values);
   Future<void> logout();
   Future<JsonMap> currentUser();
+  Future<JsonMap> updateProfile(JsonMap values);
   Future<List<JsonMap>> getLanguages();
   Future<List<JsonMap>> getCountries();
   Future<List<JsonMap>> getInstitutions();
