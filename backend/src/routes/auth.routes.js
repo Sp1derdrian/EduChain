@@ -8,6 +8,7 @@ router.post('/register', asyncHandler(controller.register));
 router.post('/login', asyncHandler(controller.login));
 router.post('/logout', authMiddleware, asyncHandler(controller.logout));
 router.get('/me', authMiddleware, asyncHandler(controller.me));
+router.patch('/me', authMiddleware, asyncHandler(controller.updateProfile));
 router.patch('/idioma', authMiddleware, asyncHandler(controller.updateLanguage));
 
 module.exports = router;

@@ -77,6 +77,24 @@ class AuthProvider extends ChangeNotifier {
     }
   }
 
+  Future<void> updateProfile(JsonMap values) async {
+    _setLoading(true);
+    try {
+      final response = await _repository.updateProfile(values);
+      final user = asJsonMap(response['usuario']);
+      if (user.isEmpty) {
+        throw StateError('El backend no devolvió el perfil actualizado.');
+      }
+      _user = user;
+      _error = null;
+    } catch (error) {
+      _error = errorMessage(error);
+      rethrow;
+    } finally {
+      _setLoading(false);
+    }
+  }
+
   Future<void> logout() async {
     try {
       if (isAuthenticated) await _repository.logout();

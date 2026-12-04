@@ -10,6 +10,7 @@ import 'catalog_screen.dart';
 import 'certificates_screen.dart';
 import 'instructor_deliveries_screen.dart';
 import 'my_courses_screen.dart';
+import 'profile_screen.dart';
 import 'verify_certificate_screen.dart';
 
 class MainShell extends StatefulWidget {
@@ -140,6 +141,15 @@ class _MainShellState extends State<MainShell> {
                     key: ValueKey(themeProvider.isDark),
                   ),
                 ),
+              ),
+              IconButton(
+                tooltip: strings.text('profile'),
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const ProfileScreen(),
+                  ),
+                ),
+                icon: const Icon(Icons.account_circle_outlined),
               ),
               const LanguageSelector(),
               IconButton(

@@ -20,10 +20,19 @@ class _RegisterScreenState extends State<RegisterScreen> {
   final _password = TextEditingController();
   final _name = TextEditingController();
   final _surname = TextEditingController();
+  final _phone = TextEditingController();
+  final _gender = TextEditingController();
+  final _educationLevel = TextEditingController();
+  final _occupation = TextEditingController();
+  final _interests = TextEditingController();
+  final _specialty = TextEditingController();
+  final _biography = TextEditingController();
+  final _curriculumUrl = TextEditingController();
   List<JsonMap> _countries = [];
   List<JsonMap> _languages = [];
   int? _countryId;
   int? _languageId;
+  DateTime? _birthDate;
   String _profileType = 'Estudiante';
   bool _loading = true;
   String? _error;
@@ -40,6 +49,14 @@ class _RegisterScreenState extends State<RegisterScreen> {
     _password.dispose();
     _name.dispose();
     _surname.dispose();
+    _phone.dispose();
+    _gender.dispose();
+    _educationLevel.dispose();
+    _occupation.dispose();
+    _interests.dispose();
+    _specialty.dispose();
+    _biography.dispose();
+    _curriculumUrl.dispose();
     super.dispose();
   }
 
@@ -98,6 +115,21 @@ class _RegisterScreenState extends State<RegisterScreen> {
         'pais_residencia_id': _countryId,
         'idioma_preferido_id': _languageId,
         'tipo_perfil': _profileType,
+        'telefono': _phone.text.trim(),
+        'fecha_nacimiento': _birthDate == null
+            ? null
+            : _birthDate!.toIso8601String().split('T').first,
+        'genero': _gender.text.trim(),
+        if (_profileType == 'Estudiante') ...{
+          'nivel_educativo': _educationLevel.text.trim(),
+          'ocupacion': _occupation.text.trim(),
+          'intereses': _interests.text.trim(),
+        },
+        if (_profileType == 'Instructor') ...{
+          'especialidad': _specialty.text.trim(),
+          'biografia': _biography.text.trim(),
+          'curriculum_url': _curriculumUrl.text.trim(),
+        },
       });
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -134,6 +166,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       children: [
                         TextFormField(
                           controller: _name,
+                          maxLength: 100,
                           decoration: InputDecoration(
                             labelText: strings.text('name'),
                           ),
@@ -142,6 +175,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                         const SizedBox(height: 12),
                         TextFormField(
                           controller: _surname,
+                          maxLength: 100,
                           decoration: InputDecoration(
                             labelText: strings.text('surname'),
                           ),
@@ -151,6 +185,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                         TextFormField(
                           controller: _email,
                           keyboardType: TextInputType.emailAddress,
+                          maxLength: 150,
                           decoration: InputDecoration(
                             labelText: strings.text('email'),
                           ),
@@ -225,6 +260,111 @@ class _RegisterScreenState extends State<RegisterScreen> {
                           onChanged: (value) =>
                               setState(() => _languageId = value),
                         ),
+                        const SizedBox(height: 12),
+                        TextFormField(
+                          controller: _phone,
+                          keyboardType: TextInputType.phone,
+                          maxLength: 30,
+                          decoration: InputDecoration(
+                            labelText: _optionalLabel(strings, 'phone'),
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        InkWell(
+                          onTap: _selectBirthDate,
+                          child: InputDecorator(
+                            decoration: InputDecoration(
+                              labelText: _optionalLabel(strings, 'birthDate'),
+                              suffixIcon: const Icon(Icons.calendar_month),
+                            ),
+                            child: Text(
+                              _birthDate == null
+                                  ? strings.text('chooseBirthDate')
+                                  : MaterialLocalizations.of(context)
+                                        .formatMediumDate(_birthDate!),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        TextFormField(
+                          controller: _gender,
+                          maxLength: 20,
+                          decoration: InputDecoration(
+                            labelText: _optionalLabel(strings, 'gender'),
+                          ),
+                        ),
+                        if (_profileType == 'Estudiante') ...[
+                          const SizedBox(height: 20),
+                          Text(
+                            strings.text('studentInformation'),
+                            style: Theme.of(context).textTheme.titleMedium,
+                          ),
+                          const SizedBox(height: 12),
+                          TextFormField(
+                            controller: _educationLevel,
+                            maxLength: 50,
+                            decoration: InputDecoration(
+                              labelText: _optionalLabel(
+                                strings,
+                                'educationLevel',
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          TextFormField(
+                            controller: _occupation,
+                            maxLength: 100,
+                            decoration: InputDecoration(
+                              labelText: _optionalLabel(strings, 'occupation'),
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          TextFormField(
+                            controller: _interests,
+                            maxLines: 3,
+                            maxLength: 10000,
+                            decoration: InputDecoration(
+                              labelText: _optionalLabel(strings, 'interests'),
+                            ),
+                          ),
+                        ],
+                        if (_profileType == 'Instructor') ...[
+                          const SizedBox(height: 20),
+                          Text(
+                            strings.text('instructorInformation'),
+                            style: Theme.of(context).textTheme.titleMedium,
+                          ),
+                          const SizedBox(height: 12),
+                          TextFormField(
+                            controller: _specialty,
+                            maxLength: 150,
+                            decoration: InputDecoration(
+                              labelText: _optionalLabel(strings, 'specialty'),
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          TextFormField(
+                            controller: _biography,
+                            maxLines: 3,
+                            maxLength: 10000,
+                            decoration: InputDecoration(
+                              labelText: _optionalLabel(strings, 'biography'),
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          TextFormField(
+                            controller: _curriculumUrl,
+                            keyboardType: TextInputType.url,
+                            maxLength: 10000,
+                            decoration: InputDecoration(
+                              labelText: _optionalLabel(
+                                strings,
+                                'curriculumUrl',
+                              ),
+                            ),
+                            validator: _validateUrl,
+                          ),
+                        ],
                         if (_error != null) ...[
                           const SizedBox(height: 12),
                           Text(
@@ -253,4 +393,31 @@ class _RegisterScreenState extends State<RegisterScreen> {
   String? _required(String? value) => value == null || value.trim().isEmpty
       ? AppLocalizations.of(context).text('requiredField')
       : null;
+
+  String _optionalLabel(AppLocalizations strings, String key) =>
+      '${strings.text(key)} (${strings.text('optional')})';
+
+  String? _validateUrl(String? value) {
+    if (value == null || value.trim().isEmpty) return null;
+    final uri = Uri.tryParse(value.trim());
+    if (uri == null ||
+        !uri.hasAuthority ||
+        !{'http', 'https'}.contains(uri.scheme.toLowerCase())) {
+      return AppLocalizations.of(context).text('invalidProfileUrl');
+    }
+    return null;
+  }
+
+  Future<void> _selectBirthDate() async {
+    final now = DateTime.now();
+    final selected = await showDatePicker(
+      context: context,
+      initialDate: _birthDate ?? DateTime(now.year - 20, 1, 1),
+      firstDate: DateTime(1900),
+      lastDate: DateTime(now.year, now.month, now.day),
+    );
+    if (selected != null && mounted) {
+      setState(() => _birthDate = selected);
+    }
+  }
 }
