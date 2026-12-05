@@ -1,0 +1,21 @@
+EduChain - instrucciones para ejecutar
+
+1. Asegurate de que los puertos 5432, 3000 y 8080 esten libres.
+2. Usa el acceso directo "EduChain" para iniciar la base local, la API y la app.
+3. La aplicacion se abre en http://127.0.0.1:8080.
+4. Usa una de estas cuentas de demostracion:
+
+   Estudiante: estudiante@educhain.test / Estudiante123!
+   Instructor: instructor@educhain.test / Instructor123!
+
+Usa "Detener EduChain" antes de apagar el equipo si quieres cerrar los servicios.
+No se instala un servicio de PostgreSQL; la instancia se ejecuta con EduChain.
+
+Los datos de PostgreSQL y la configuracion se conservan en:
+%LOCALAPPDATA%\EduChain
+
+Para borrar toda la base y configuracion, desinstala EduChain y elimina esa
+carpeta manualmente. Los registros de inicio tambien estan dentro de esa carpeta.
+
+La instalacion y los servicios locales no necesitan internet. Videos y traduccion
+en linea si pueden requerirlo.

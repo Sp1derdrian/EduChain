@@ -1,0 +1,87 @@
+name: Build Windows installer
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'installer-v*'
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 26.14.0
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.50.2
+          channel: stable
+          cache: true
+
+      - name: Install Inno Setup
+        run: choco install innosetup --yes --no-progress
+
+      - name: Install backend production dependencies
+        run: npm.cmd ci --omit=dev
+        working-directory: backend
+
+      - name: Resolve Flutter dependencies
+        run: flutter pub get
+        working-directory: mobile
+
+      - name: Build Flutter Web
+        run: flutter build web --release --dart-define=API_BASE_URL=http://127.0.0.1:3000/api
+        working-directory: mobile
+
+      - name: Prepare offline bundle
+        shell: pwsh
+        run: .\installer\prepare-bundle.ps1
+
+      - name: Test bundled database, seeder, API, and demo login
+        shell: pwsh
+        run: |
+          $node = ".\installer\.build\stage\runtime\node.exe"
+          $launcher = ".\installer\.build\stage\tools\launcher.js"
+          & $node $launcher test
+          if ($LASTEXITCODE -ne 0) {
+            throw "Installer integration test failed with exit code $LASTEXITCODE."
+          }
+
+      - name: Compile offline installer
+        shell: pwsh
+        run: |
+          $compiler = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path -LiteralPath $compiler)) {
+            throw "Inno Setup compiler not found: $compiler"
+          }
+          $version = "1.0.1"
+          if ($env:GITHUB_REF_TYPE -eq "tag") {
+            $version = $env:GITHUB_REF_NAME -replace "^installer-v", ""
+          }
+          if ($version -notmatch '^\d+\.\d+\.\d+$') {
+            throw "Installer tag must have the form installer-vX.Y.Z."
+          }
+          & $compiler "/DAppVersion=$version" .\installer\EduChain.iss
+          if ($LASTEXITCODE -ne 0) {
+            throw "Inno Setup failed with exit code $LASTEXITCODE."
+          }
+
+      - name: Upload installer artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: EduChain-Windows-Setup
+          path: installer/dist/EduChain-Setup-*-x64.exe
+          if-no-files-found: error
+          retention-days: 30
